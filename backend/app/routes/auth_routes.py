@@ -39,3 +39,16 @@ def register(
             detail=str(e)
         )
 
+@router.post("/login", response_model=TokenResponse)
+def login(
+    user_data: UserLogin,
+    db: Session = Depends(get_db)
+):
+    try:
+        return login_user(db, user_data.email, user_data.password)
+
+    except ValueError as e:
+        raise HTTPException(
+            status_code=401,
+            detail=str(e)
+        )
