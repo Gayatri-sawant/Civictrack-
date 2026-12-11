@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
@@ -13,6 +15,7 @@ from backend.app.schemas.assignment_schema import (
 
 from backend.app.services.assignment_service import assign_complaint
 
+logger = logging.getLogger(__name__)
 
 router = APIRouter(
     prefix="/assignments",
@@ -41,14 +44,27 @@ def create_assignment(
 
         return assignment
 
+    except PermissionError as e:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=str(e)
+        )
+
+    except LookupError as e:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(e)
+        )
+
     except ValueError as e:
         raise HTTPException(
-            status_code=400,
+            status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(e)
         )
 
     except Exception:
+        logger.exception("Failed to assign complaint")
         raise HTTPException(
-            status_code=500,
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Unable to assign complaint."
         )

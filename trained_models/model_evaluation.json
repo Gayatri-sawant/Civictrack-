@@ -1,0 +1,210 @@
+{
+  "model_version": "civictrack-tfidf-v1.0",
+  "dataset_path": "D:\\CivicTrack\\datasets\\civic_complaints_text.csv",
+  "bmc_severity_priors_sample": {
+    "Drainage": {
+      "MEDIUM": 0.4015,
+      "HIGH": 0.3179,
+      "LOW": 0.2806
+    },
+    "Garbage": {
+      "MEDIUM": 0.4007,
+      "HIGH": 0.3252,
+      "LOW": 0.2741
+    },
+    "Pollution": {
+      "MEDIUM": 0.4054,
+      "HIGH": 0.3229,
+      "LOW": 0.2717
+    },
+    "Road": {
+      "MEDIUM": 0.4009,
+      "HIGH": 0.3202,
+      "LOW": 0.2788
+    },
+    "Streetlight": {
+      "MEDIUM": 0.4071,
+      "HIGH": 0.3168,
+      "LOW": 0.2761
+    },
+    "Water": {
+      "MEDIUM": 0.3982,
+      "HIGH": 0.3184,
+      "LOW": 0.2834
+    }
+  },
+  "category_classification": {
+    "selected_model": "logistic_regression",
+    "candidates": {
+      "logistic_regression": {
+        "accuracy": 1.0,
+        "f1_weighted": 1.0,
+        "f1_macro": 1.0,
+        "per_class": {
+          "Drainage": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1-score": 1.0
+          },
+          "Garbage": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1-score": 1.0
+          },
+          "Pollution": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1-score": 1.0
+          },
+          "Road": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1-score": 1.0
+          },
+          "Streetlight": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1-score": 1.0
+          },
+          "Water": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1-score": 1.0
+          },
+          "macro avg": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1-score": 1.0
+          },
+          "weighted avg": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1-score": 1.0
+          }
+        }
+      },
+      "naive_bayes": {
+        "accuracy": 1.0,
+        "f1_weighted": 1.0,
+        "f1_macro": 1.0,
+        "per_class": {
+          "Drainage": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1-score": 1.0
+          },
+          "Garbage": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1-score": 1.0
+          },
+          "Pollution": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1-score": 1.0
+          },
+          "Road": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1-score": 1.0
+          },
+          "Streetlight": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1-score": 1.0
+          },
+          "Water": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1-score": 1.0
+          },
+          "macro avg": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1-score": 1.0
+          },
+          "weighted avg": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1-score": 1.0
+          }
+        }
+      }
+    },
+    "train_samples": 1920,
+    "test_samples": 480,
+    "total_samples": 2400
+  },
+  "priority_classification": {
+    "selected_model": "logistic_regression",
+    "candidates": {
+      "logistic_regression": {
+        "accuracy": 1.0,
+        "f1_weighted": 1.0,
+        "f1_macro": 1.0,
+        "per_class": {
+          "HIGH": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1-score": 1.0
+          },
+          "LOW": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1-score": 1.0
+          },
+          "MEDIUM": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1-score": 1.0
+          },
+          "macro avg": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1-score": 1.0
+          },
+          "weighted avg": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1-score": 1.0
+          }
+        }
+      },
+      "naive_bayes": {
+        "accuracy": 1.0,
+        "f1_weighted": 1.0,
+        "f1_macro": 1.0,
+        "per_class": {
+          "HIGH": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1-score": 1.0
+          },
+          "LOW": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1-score": 1.0
+          },
+          "MEDIUM": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1-score": 1.0
+          },
+          "macro avg": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1-score": 1.0
+          },
+          "weighted avg": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1-score": 1.0
+          }
+        }
+      }
+    },
+    "train_samples": 1920,
+    "test_samples": 480,
+    "total_samples": 2400
+  }
+}

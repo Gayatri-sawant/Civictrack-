@@ -8,7 +8,11 @@ from pydantic import (
     model_validator
 )
 
-from backend.app.models.user import UserRole, VerificationStatus
+from backend.app.models.user import (
+    UserRole,
+    VerificationStatus,
+    StaffDesignation
+)
 
 
 # Registration request
@@ -28,12 +32,23 @@ class UserRegister(BaseModel):
         max_length=128
     )
 
+    confirm_password: Optional[str] = Field(
+        default=None,
+        min_length=8,
+        max_length=128
+    )
+
     role: UserRole
 
     department_id: Optional[int] = None
 
     @model_validator(mode="after")
     def validate_registration(self):
+
+        self.email = str(self.email).strip().lower()
+
+        if self.confirm_password is not None and self.password != self.confirm_password:
+            raise ValueError("Passwords do not match.")
 
         if self.role == UserRole.ADMIN:
             raise ValueError("Admin registration is not allowed.")
@@ -61,6 +76,7 @@ class UserResponse(BaseModel):
     email: EmailStr
     phone: Optional[str]
     role: UserRole
+    staff_designation: Optional[StaffDesignation] = None
     verification_status: VerificationStatus
     is_active: bool
     department_id: Optional[int]

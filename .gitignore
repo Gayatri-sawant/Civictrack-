@@ -4,3 +4,11 @@ __pycache__/
 *.pyc
 .vscode/
 *.logdatasets/
+
+# React dependencies
+frontend/node_modules/
+frontend/dist/
+
+# Large ML datasets
+datasets/original/bmc_train.csv
+datasets/original/bmc_test.csv
