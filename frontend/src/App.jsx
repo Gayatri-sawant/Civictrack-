@@ -1,27 +1,29 @@
 import React from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import CitizenLayout from './components/CitizenLayout';
+import MunicipalLayout from './components/MunicipalLayout';
 import Navbar from './components/Navbar';
 import ProtectedRoute from './components/ProtectedRoute';
-import { AuthProvider, getDefaultRouteForUser, useAuth } from './context/AuthContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import AdminDashboardPage from './pages/AdminDashboardPage';
+import AssignmentManagementPage from './pages/AssignmentManagementPage';
 import CitizenDashboardPage from './pages/CitizenDashboardPage';
 import CitizenProfilePage from './pages/CitizenProfilePage';
+import DepartmentComplaintsPage from './pages/DepartmentComplaintsPage';
 import DepartmentDashboardPage from './pages/DepartmentDashboardPage';
+import DepartmentStaffPage from './pages/DepartmentStaffPage';
+import HomePage from './pages/HomePage';
 import LoginPage from './pages/LoginPage';
+import MunicipalAssignedPage from './pages/MunicipalAssignedPage';
+import MunicipalHistoryPage from './pages/MunicipalHistoryPage';
+import MunicipalManagementPage from './pages/MunicipalManagementPage';
+import MunicipalProfilePage from './pages/MunicipalProfilePage';
 import NotificationsPage from './pages/NotificationsPage';
 import RegisterPage from './pages/RegisterPage';
 import StaffDashboardPage from './pages/StaffDashboardPage';
 import SubmitComplaintPage from './pages/SubmitComplaintPage';
 import TrackComplaintPage from './pages/TrackComplaintPage';
 import VerifyOtpPage from './pages/VerifyOtpPage';
-
-function HomeRedirect() {
-  const { user, loading } = useAuth();
-  if (loading) return null;
-  if (!user) return <Navigate to="/login" replace />;
-  return <Navigate to={getDefaultRouteForUser(user)} replace />;
-}
 
 function PendingDesignationPage() {
   return (
@@ -34,17 +36,23 @@ function PendingDesignationPage() {
   );
 }
 
-const AUTH_ROUTES = ['/login', '/register', '/verify-otp'];
+const FULLSCREEN_ROUTES = ['/', '/login', '/register', '/verify-otp'];
 
 function AppShell() {
   const { user } = useAuth();
   const { pathname } = useLocation();
-  const isAuthPage = AUTH_ROUTES.includes(pathname);
-  const useCitizenShell = Boolean(user && !isAuthPage && user.role === 'CITIZEN');
+  const isFullscreenRoute = FULLSCREEN_ROUTES.includes(pathname);
+  const useCitizenShell = Boolean(user && !isFullscreenRoute && user.role === 'CITIZEN');
+  const useMunicipalShell = Boolean(
+    user &&
+      !isFullscreenRoute &&
+      user.role === 'MUNICIPAL_STAFF' &&
+      ['DEPARTMENT_HEAD', 'STAFF_MEMBER'].includes(user.staff_designation)
+  );
 
   const routeTree = (
     <Routes>
-      <Route path="/" element={<HomeRedirect />} />
+      <Route path="/" element={<HomePage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/verify-otp" element={<VerifyOtpPage />} />
@@ -111,6 +119,42 @@ function AppShell() {
       />
 
       <Route
+        path="/department/complaints"
+        element={
+          <ProtectedRoute
+            allowedRoles={['MUNICIPAL_STAFF']}
+            allowedDesignations={['DEPARTMENT_HEAD']}
+          >
+            <DepartmentComplaintsPage />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/department/assignments"
+        element={
+          <ProtectedRoute
+            allowedRoles={['MUNICIPAL_STAFF']}
+            allowedDesignations={['DEPARTMENT_HEAD']}
+          >
+            <AssignmentManagementPage />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/department/staff"
+        element={
+          <ProtectedRoute
+            allowedRoles={['MUNICIPAL_STAFF']}
+            allowedDesignations={['DEPARTMENT_HEAD']}
+          >
+            <DepartmentStaffPage />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
         path="/staff"
         element={
           <ProtectedRoute
@@ -118,6 +162,54 @@ function AppShell() {
             allowedDesignations={['STAFF_MEMBER']}
           >
             <StaffDashboardPage />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/municipal/assigned"
+        element={
+          <ProtectedRoute
+            allowedRoles={['MUNICIPAL_STAFF']}
+            allowedDesignations={['DEPARTMENT_HEAD', 'STAFF_MEMBER']}
+          >
+            <MunicipalAssignedPage />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/municipal/manage"
+        element={
+          <ProtectedRoute
+            allowedRoles={['MUNICIPAL_STAFF']}
+            allowedDesignations={['DEPARTMENT_HEAD', 'STAFF_MEMBER']}
+          >
+            <MunicipalManagementPage />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/municipal/history"
+        element={
+          <ProtectedRoute
+            allowedRoles={['MUNICIPAL_STAFF']}
+            allowedDesignations={['DEPARTMENT_HEAD', 'STAFF_MEMBER']}
+          >
+            <MunicipalHistoryPage />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/municipal/profile"
+        element={
+          <ProtectedRoute
+            allowedRoles={['MUNICIPAL_STAFF']}
+            allowedDesignations={['DEPARTMENT_HEAD', 'STAFF_MEMBER']}
+          >
+            <MunicipalProfilePage />
           </ProtectedRoute>
         }
       />
@@ -157,9 +249,13 @@ function AppShell() {
     return <CitizenLayout>{routeTree}</CitizenLayout>;
   }
 
+  if (useMunicipalShell) {
+    return <MunicipalLayout>{routeTree}</MunicipalLayout>;
+  }
+
   return (
     <div className="min-h-screen flex flex-col bg-auth-surface">
-      {user && !isAuthPage && <Navbar />}
+      {user && !isFullscreenRoute && <Navbar />}
       <main className="flex-1">{routeTree}</main>
     </div>
   );

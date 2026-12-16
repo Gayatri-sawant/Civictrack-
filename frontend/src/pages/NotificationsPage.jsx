@@ -5,7 +5,10 @@ import { useAuth } from '../context/AuthContext';
 
 export default function NotificationsPage() {
   const { user, refreshUnreadCount } = useAuth();
-  const isCitizen = user?.role === 'CITIZEN';
+  const hasPortalShell =
+    user?.role === 'CITIZEN' ||
+    (user?.role === 'MUNICIPAL_STAFF' &&
+      ['DEPARTMENT_HEAD', 'STAFF_MEMBER'].includes(user?.staff_designation));
   const [notifications, setNotifications] = useState([]);
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -53,9 +56,9 @@ export default function NotificationsPage() {
   };
 
   return (
-    <div className={isCitizen ? 'space-y-6' : 'max-w-4xl mx-auto px-4 sm:px-6 py-8 space-y-6'}>
+    <div className={hasPortalShell ? 'space-y-6' : 'max-w-4xl mx-auto px-4 sm:px-6 py-8 space-y-6'}>
       <div className="flex flex-wrap items-center justify-between gap-4">
-        {!isCitizen ? (
+        {!hasPortalShell ? (
           <div>
             <h2 className="font-headline text-2xl font-bold text-deep-navy flex items-center gap-2">
               <Bell className="w-6 h-6 text-royal-blue" />

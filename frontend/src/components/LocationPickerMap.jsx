@@ -202,69 +202,72 @@ export default function LocationPickerMap({
         </button>
       </div>
 
-      <div>
-        <label className="block text-sm font-medium text-deep-navy mb-1.5">
-          Location Address
-        </label>
-        <input
-          type="text"
-          value={address || ''}
-          onChange={(e) => {
-            onConfirmChange(false);
-            onLocationChange({
-              latitude,
-              longitude,
-              address: e.target.value,
-            });
-          }}
-          placeholder="Detected street address or enter full address..."
-          className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-royal-blue focus:outline-none focus:ring-2 focus:ring-royal-blue/15"
-        />
-      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
+        <div>
+          <label className="block text-sm font-medium text-deep-navy mb-1.5">
+            Location Address
+          </label>
+          <input
+            type="text"
+            value={address || ''}
+            onChange={(e) => {
+              onConfirmChange(false);
+              onLocationChange({
+                latitude,
+                longitude,
+                address: e.target.value,
+              });
+            }}
+            placeholder="Street address or landmark..."
+            className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-royal-blue focus:outline-none focus:ring-2 focus:ring-royal-blue/15"
+          />
+        </div>
 
-      <div>
-        <label className="block text-sm font-medium text-deep-navy mb-1.5">
-          Area / Landmark Search
-        </label>
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-          <div className="relative flex-1 min-w-0">
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  handleAddressSearch(e);
-                }
-              }}
-              placeholder="Search street, landmark, or area..."
-              className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-royal-blue focus:outline-none focus:ring-2 focus:ring-royal-blue/15"
-            />
-            {searchResults.length > 0 && (
-              <ul className="absolute left-0 right-0 top-full mt-1.5 z-30 max-h-48 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-lg divide-y divide-slate-100">
-                {searchResults.map((item) => (
-                  <li key={item.place_id}>
-                    <button
-                      type="button"
-                      onClick={() => handleSelectResult(item)}
-                      className="w-full text-left px-3.5 py-2.5 text-xs text-slate-700 hover:bg-slate-50 transition"
-                    >
-                      {item.display_name}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
+        <div>
+          <label className="block text-sm font-medium text-deep-navy mb-1.5">
+            Area / Landmark Search
+          </label>
+          <div className="flex items-center gap-2">
+            <div className="relative flex-1 min-w-0">
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    handleAddressSearch(e);
+                  }
+                }}
+                placeholder="Search area or street..."
+                className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-royal-blue focus:outline-none focus:ring-2 focus:ring-royal-blue/15"
+              />
+              {searchResults.length > 0 && (
+                <ul className="absolute left-0 right-0 top-full mt-1.5 z-30 max-h-48 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-lg divide-y divide-slate-100">
+                  {searchResults.map((item) => (
+                    <li key={item.place_id}>
+                      <button
+                        type="button"
+                        onClick={() => handleSelectResult(item)}
+                        className="w-full text-left px-3.5 py-2.5 text-xs text-slate-700 hover:bg-slate-50 transition"
+                      >
+                        {item.display_name}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={handleAddressSearch}
+              disabled={searching}
+              className="h-11 inline-flex items-center justify-center gap-1.5 px-3.5 rounded-xl text-sm font-semibold bg-slate-100 border border-slate-300 text-slate-700 hover:bg-slate-200 disabled:opacity-60 transition shrink-0"
+              aria-label="Search area or landmark"
+            >
+              <Search className="w-4 h-4" />
+              <span className="hidden sm:inline">{searching ? '...' : 'Go'}</span>
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={handleAddressSearch}
-            disabled={searching}
-            className="h-11 inline-flex items-center justify-center gap-2 px-4 rounded-xl text-sm font-semibold bg-slate-100 border border-slate-300 text-slate-700 hover:bg-slate-200 disabled:opacity-60 transition shrink-0"
-          >
-            <Search className="w-4 h-4" />
-            {searching ? 'Searching...' : 'Search'}
-          </button>
         </div>
       </div>
 
@@ -281,7 +284,7 @@ export default function LocationPickerMap({
         <div
           ref={mapContainerRef}
           className={`relative z-0 isolate w-full ${
-            embedded ? 'h-56' : 'h-64 sm:h-72'
+            embedded ? 'h-64 sm:h-[276px]' : 'h-64 sm:h-72'
           } rounded-xl border border-slate-200 overflow-hidden bg-slate-100`}
         />
       </div>

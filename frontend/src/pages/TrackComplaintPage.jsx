@@ -126,10 +126,13 @@ export default function TrackComplaintPage() {
   const isOwnerCitizen =
     user?.role === 'CITIZEN' && user?.id === data.citizen_id;
 
-  const isCitizen = user?.role === 'CITIZEN';
+  const hasPortalShell =
+    user?.role === 'CITIZEN' ||
+    (user?.role === 'MUNICIPAL_STAFF' &&
+      ['DEPARTMENT_HEAD', 'STAFF_MEMBER'].includes(user?.staff_designation));
 
   return (
-    <div className={isCitizen ? 'space-y-6' : 'max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-6'}>
+    <div className={hasPortalShell ? 'space-y-6' : 'max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-6'}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           to={getDefaultRouteForUser(user)}

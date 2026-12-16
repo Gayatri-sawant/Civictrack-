@@ -1,47 +1,42 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Eye, SlidersHorizontal, UserPlus, Users, XCircle } from 'lucide-react';
+import {
+  Activity,
+  ArrowRight,
+  Building2,
+  CheckCircle2,
+  ClipboardList,
+  Clock,
+  Eye,
+  MapPin,
+  UserCheck,
+  UserPlus,
+  Users,
+} from 'lucide-react';
 import api, { getErrorMessage } from '../api/client';
 import { PriorityBadge, StatusBadge } from '../components/StatusBadge';
 
 export default function DepartmentDashboardPage() {
   const [dashboard, setDashboard] = useState(null);
   const [complaints, setComplaints] = useState([]);
-  const [staffList, setStaffList] = useState([]);
   const [assignments, setAssignments] = useState([]);
-  const [tab, setTab] = useState('unassigned');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
-
-  const [assignModal, setAssignModal] = useState(null);
-  const [selectedStaffId, setSelectedStaffId] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-
-  const [actionModal, setActionModal] = useState(null); // { type: 'reject' | 'priority', complaint }
-  const [remarks, setRemarks] = useState('');
-  const [newPriority, setNewPriority] = useState('HIGH');
 
   const loadData = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
-      const [dashRes, compRes, unassRes, staffRes, assignRes] = await Promise.all([
+      const [dashRes, compRes, assignRes] = await Promise.all([
         api.get('/department/dashboard'),
         api.get('/department/complaints'),
-        api.get('/department/complaints/unassigned'),
-        api.get('/department/staff'),
         api.get('/department/assignments'),
       ]);
       setDashboard(dashRes.data);
-      setComplaints({
-        all: compRes.data || [],
-        unassigned: unassRes.data || [],
-      });
-      setStaffList(staffRes.data || []);
+      setComplaints(compRes.data || []);
       setAssignments(assignRes.data || []);
     } catch (err) {
-      setError(getErrorMessage(err, 'Failed to load department workspace.'));
+      setError(getErrorMessage(err, 'Failed to load department dashboard.'));
     } finally {
       setLoading(false);
     }
@@ -51,420 +46,402 @@ export default function DepartmentDashboardPage() {
     loadData();
   }, [loadData]);
 
-  const handleAssignSubmit = async (e) => {
-    e.preventDefault();
-    if (!selectedStaffId || !assignModal) return;
-    setSubmitting(true);
-    setError('');
-    setSuccess('');
-    try {
-      await api.post('/assignments/', {
-        complaint_id: assignModal.id,
-        staff_id: Number(selectedStaffId),
-      });
-      setSuccess(`Complaint ${assignModal.complaint_number} assigned successfully.`);
-      setAssignModal(null);
-      setSelectedStaffId('');
-      await loadData();
-    } catch (err) {
-      setError(getErrorMessage(err, 'Unable to assign complaint.'));
-    } finally {
-      setSubmitting(false);
-    }
-  };
+  const recentComplaints = useMemo(() => complaints.slice(0, 5), [complaints]);
+  const recentAssignments = useMemo(() => assignments.slice(0, 5), [assignments]);
 
-  const handleActionSubmit = async (e) => {
-    e.preventDefault();
-    if (!actionModal) return;
-    setSubmitting(true);
-    setError('');
-    setSuccess('');
-    try {
-      if (actionModal.type === 'reject') {
-        await api.post(`/complaints/${actionModal.complaint.id}/reject`, {
-          remarks: remarks.trim(),
+  const recentActivities = useMemo(() => {
+    const items = [];
+    assignments.slice(0, 12).forEach((a) => {
+      if (a.completed_at) {
+        items.push({
+          id: `comp-${a.id}`,
+          title: `${a.complaint_number} marked completed`,
+          detail: `Resolved by ${a.staff_name}`,
+          status: a.complaint_status,
+          timestamp: a.completed_at,
+          complaintId: a.complaint_id,
         });
-        setSuccess(`Complaint ${actionModal.complaint.complaint_number} rejected.`);
-      } else {
-        await api.patch(`/ml/complaints/${actionModal.complaint.id}/priority`, {
-          priority: newPriority,
-          remarks: remarks.trim(),
+      } else if (a.accepted_at) {
+        items.push({
+          id: `acc-${a.id}`,
+          title: `${a.complaint_number} accepted by staff`,
+          detail: `${a.staff_name} accepted assignment`,
+          status: a.complaint_status,
+          timestamp: a.accepted_at,
+          complaintId: a.complaint_id,
         });
-        setSuccess(
-          `Priority updated to ${newPriority} for ${actionModal.complaint.complaint_number}.`
-        );
+      } else if (a.assigned_at) {
+        items.push({
+          id: `asg-${a.id}`,
+          title: `${a.complaint_number} assigned`,
+          detail: `Assigned to ${a.staff_name}`,
+          status: a.complaint_status,
+          timestamp: a.assigned_at,
+          complaintId: a.complaint_id,
+        });
       }
-      setActionModal(null);
-      setRemarks('');
-      await loadData();
-    } catch (err) {
-      setError(getErrorMessage(err, 'Action failed.'));
-    } finally {
-      setSubmitting(false);
-    }
-  };
+    });
+    return items
+      .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))
+      .slice(0, 6);
+  }, [assignments]);
 
-  const shownComplaints =
-    tab === 'unassigned' ? complaints.unassigned || [] : complaints.all || [];
+  const statusBreakdown = useMemo(() => {
+    if (!dashboard) return [];
+    const total = Math.max(dashboard.total_complaints || 0, 1);
+    return [
+      {
+        label: 'Submitted / Pending',
+        count: dashboard.unassigned_complaints,
+        color: 'bg-royal-blue',
+        pct: Math.round((dashboard.unassigned_complaints / total) * 100),
+      },
+      {
+        label: 'Assigned',
+        count: dashboard.assigned_complaints,
+        color: 'bg-indigo-500',
+        pct: Math.round((dashboard.assigned_complaints / total) * 100),
+      },
+      {
+        label: 'In Progress',
+        count: dashboard.in_progress_complaints,
+        color: 'bg-amber-500',
+        pct: Math.round((dashboard.in_progress_complaints / total) * 100),
+      },
+      {
+        label: 'Resolved',
+        count: dashboard.resolved_complaints,
+        color: 'bg-civic-teal',
+        pct: Math.round((dashboard.resolved_complaints / total) * 100),
+      },
+    ];
+  }, [dashboard]);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900">
-          {dashboard?.department_name || 'Department Head'} Console
-        </h1>
-        <p className="text-sm text-slate-500">
-          Assign incoming department complaints, monitor field staff workload, and track resolution progress.
-        </p>
-      </div>
-
+    <div className="space-y-6">
       {error && (
         <div className="rounded-xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm text-rose-700">
           {error}
         </div>
       )}
-      {success && (
-        <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-700">
-          {success}
-        </div>
-      )}
-
-      {dashboard && (
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-4">
-          <div className="bg-white rounded-2xl border border-slate-200 p-4">
-            <p className="text-xs text-slate-500">Total</p>
-            <p className="text-2xl font-bold text-slate-900">{dashboard.total_complaints}</p>
-          </div>
-          <div className="bg-white rounded-2xl border border-slate-200 p-4">
-            <p className="text-xs text-slate-500">Unassigned</p>
-            <p className="text-2xl font-bold text-indigo-600">{dashboard.unassigned_complaints}</p>
-          </div>
-          <div className="bg-white rounded-2xl border border-slate-200 p-4">
-            <p className="text-xs text-slate-500">Assigned</p>
-            <p className="text-2xl font-bold text-blue-600">{dashboard.assigned_complaints}</p>
-          </div>
-          <div className="bg-white rounded-2xl border border-slate-200 p-4">
-            <p className="text-xs text-slate-500">In Progress</p>
-            <p className="text-2xl font-bold text-amber-600">{dashboard.in_progress_complaints}</p>
-          </div>
-          <div className="bg-white rounded-2xl border border-slate-200 p-4">
-            <p className="text-xs text-slate-500">Resolved</p>
-            <p className="text-2xl font-bold text-emerald-600">{dashboard.resolved_complaints}</p>
-          </div>
-          <div className="bg-white rounded-2xl border border-slate-200 p-4">
-            <p className="text-xs text-slate-500">Eligible Staff</p>
-            <p className="text-2xl font-bold text-slate-900">{dashboard.eligible_staff_count}</p>
-          </div>
-        </div>
-      )}
-
-      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
-        {[
-          { key: 'unassigned', label: `Unassigned (${complaints.unassigned?.length || 0})` },
-          { key: 'all', label: `All Department Complaints (${complaints.all?.length || 0})` },
-          { key: 'assignments', label: `Assignments (${assignments.length})` },
-          { key: 'staff', label: `Department Staff (${staffList.length})` },
-        ].map((item) => (
-          <button
-            key={item.key}
-            onClick={() => setTab(item.key)}
-            className={`px-4 py-2 rounded-lg text-sm font-semibold transition ${
-              tab === item.key
-                ? 'bg-gradient-to-r from-deep-navy via-royal-blue to-light-secondary text-white shadow-sm'
-                : 'bg-white border border-light-outline-variant/70 text-deep-navy hover:bg-auth-surface'
-            }`}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
 
       {loading ? (
-        <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center text-sm text-slate-500">
-          Loading department data...
-        </div>
-      ) : tab === 'staff' ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {staffList.length === 0 ? (
-            <div className="col-span-full bg-white rounded-2xl border border-slate-200 p-10 text-center text-sm text-slate-500">
-              No approved staff members found in your department. Ask Admin to approve &amp; designate staff members.
-            </div>
-          ) : (
-            staffList.map((s) => (
-              <div
-                key={s.id}
-                className="bg-white rounded-2xl border border-slate-200 p-5 space-y-2"
-              >
-                <div className="flex items-center justify-between">
-                  <h3 className="font-semibold text-slate-900 flex items-center gap-2">
-                    <Users className="w-4 h-4 text-indigo-600" />
-                    {s.full_name}
-                  </h3>
-                  <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700">
-                    {s.active_assignments_count} active
-                  </span>
-                </div>
-                <p className="text-xs text-slate-500">{s.email}</p>
-                {s.phone && <p className="text-xs text-slate-500">{s.phone}</p>}
-              </div>
-            ))
-          )}
-        </div>
-      ) : tab === 'assignments' ? (
-        <div className="bg-white rounded-2xl border border-slate-200 overflow-x-auto">
-          <table className="w-full text-sm text-left">
-            <thead className="bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-200">
-              <tr>
-                <th className="px-4 py-3">Complaint</th>
-                <th className="px-4 py-3">Assigned Staff</th>
-                <th className="px-4 py-3">Assignment</th>
-                <th className="px-4 py-3">Complaint Status</th>
-                <th className="px-4 py-3">Assigned At</th>
-                <th className="px-4 py-3 text-right">Details</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {assignments.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="px-4 py-10 text-center text-slate-500">
-                    No assignments created yet.
-                  </td>
-                </tr>
-              ) : (
-                assignments.map((a) => (
-                  <tr key={a.id} className="hover:bg-slate-50">
-                    <td className="px-4 py-3">
-                      <p className="font-mono text-xs font-semibold text-indigo-600">
-                        {a.complaint_number}
-                      </p>
-                      <p className="font-medium text-slate-800">{a.complaint_title}</p>
-                    </td>
-                    <td className="px-4 py-3 text-slate-700">{a.staff_name}</td>
-                    <td className="px-4 py-3">
-                      <StatusBadge status={a.assignment_status} />
-                    </td>
-                    <td className="px-4 py-3">
-                      <StatusBadge status={a.complaint_status} />
-                    </td>
-                    <td className="px-4 py-3 text-xs text-slate-500">
-                      {a.assigned_at ? new Date(a.assigned_at).toLocaleString() : '—'}
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <Link
-                        to={`/complaints/${a.complaint_id}/track`}
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:underline"
-                      >
-                        <Eye className="w-3.5 h-3.5" /> Track
-                      </Link>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+        <div className="bg-white rounded-2xl border border-light-outline-variant/60 p-10 text-center text-sm text-slate-500">
+          Loading municipal department dashboard...
         </div>
       ) : (
-        <div className="space-y-3">
-          {shownComplaints.length === 0 ? (
-            <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center text-sm text-slate-500">
-              No complaints in this view.
-            </div>
-          ) : (
-            shownComplaints.map((c) => {
-              const canAssign =
-                ['SUBMITTED', 'REOPENED'].includes(c.status) &&
-                !c.duplicate_of_id &&
-                !c.active_assignment_id;
-              return (
-                <div
-                  key={c.id}
-                  className="bg-white rounded-2xl border border-slate-200 p-5 flex flex-wrap items-center justify-between gap-4"
-                >
-                  <div className="space-y-1.5 flex-1 min-w-[260px]">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-xs font-mono font-semibold text-indigo-600 bg-indigo-50 px-2.5 py-0.5 rounded">
-                        {c.complaint_number}
-                      </span>
-                      <PriorityBadge priority={c.priority} />
-                      <StatusBadge status={c.status} />
-                      {c.duplicate_of_id && (
-                        <span className="text-xs px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 font-medium">
-                          Duplicate
-                        </span>
-                      )}
-                    </div>
-                    <h3 className="font-semibold text-slate-900">{c.title}</h3>
-                    <p className="text-xs text-slate-600 line-clamp-2">{c.description}</p>
-                    <p className="text-xs text-slate-400">
-                      Citizen: {c.citizen_name || '—'} • Address: {c.address || '—'}
-                      {c.assigned_staff_name ? ` • Assigned to ${c.assigned_staff_name}` : ''}
-                    </p>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Link
-                      to={`/complaints/${c.id}/track`}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 text-slate-700 hover:bg-slate-50"
-                    >
-                      <Eye className="w-3.5 h-3.5" /> Progress
-                    </Link>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setNewPriority(c.priority);
-                        setRemarks('');
-                        setActionModal({ type: 'priority', complaint: c });
-                      }}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 text-slate-700 hover:bg-slate-50"
-                    >
-                      <SlidersHorizontal className="w-3.5 h-3.5" /> Priority
-                    </button>
-
-                    {['SUBMITTED', 'ASSIGNED', 'IN_PROGRESS', 'REOPENED'].includes(c.status) && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setRemarks('');
-                          setActionModal({ type: 'reject', complaint: c });
-                        }}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold border border-rose-200 text-rose-700 hover:bg-rose-50"
-                      >
-                        <XCircle className="w-3.5 h-3.5" /> Reject
-                      </button>
-                    )}
-
-                    {canAssign && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSelectedStaffId(staffList[0]?.id ? String(staffList[0].id) : '');
-                          setAssignModal(c);
-                        }}
-                        className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700"
-                      >
-                        <UserPlus className="w-3.5 h-3.5" /> Assign
-                      </button>
-                    )}
-                  </div>
+        <>
+          {/* Department Summary Banner Row */}
+          {dashboard && (
+            <div className="flex flex-wrap items-center justify-between gap-3 bg-white rounded-2xl border border-light-outline-variant/60 px-5 py-4 shadow-sm">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-royal-blue/10 text-royal-blue flex items-center justify-center shrink-0">
+                  <Building2 className="w-5 h-5" />
                 </div>
-              );
-            })
-          )}
-        </div>
-      )}
-
-      {/* Assign Modal */}
-      {assignModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4">
-          <form
-            onSubmit={handleAssignSubmit}
-            className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl"
-          >
-            <h2 className="text-lg font-bold text-slate-900">
-              Assign {assignModal.complaint_number}
-            </h2>
-            <p className="text-sm text-slate-600">{assignModal.title}</p>
-
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
-                Select Staff Member
-              </label>
-              <select
-                required
-                value={selectedStaffId}
-                onChange={(e) => setSelectedStaffId(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
-              >
-                <option value="">Choose staff member...</option>
-                {staffList.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.full_name} ({s.active_assignments_count} active)
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setAssignModal(null)}
-                className="px-4 py-2 rounded-xl border border-slate-200 text-sm"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={submitting || !selectedStaffId}
-                className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 disabled:opacity-50"
-              >
-                {submitting ? 'Assigning...' : 'Confirm Assignment'}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
-
-      {/* Reject / Priority Modal */}
-      {actionModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4">
-          <form
-            onSubmit={handleActionSubmit}
-            className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl"
-          >
-            <h2 className="text-lg font-bold text-slate-900">
-              {actionModal.type === 'reject'
-                ? `Reject ${actionModal.complaint.complaint_number}`
-                : `Override Priority — ${actionModal.complaint.complaint_number}`}
-            </h2>
-            {actionModal.type === 'priority' && (
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
-                  New Priority
-                </label>
-                <select
-                  value={newPriority}
-                  onChange={(e) => setNewPriority(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
-                >
-                  <option value="HIGH">HIGH</option>
-                  <option value="MEDIUM">MEDIUM</option>
-                  <option value="LOW">LOW</option>
-                </select>
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-civic-teal">
+                    Active Department
+                  </p>
+                  <h2 className="font-headline text-lg font-bold text-deep-navy">
+                    {dashboard.department_name}
+                  </h2>
+                </div>
               </div>
-            )}
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
-                Remarks
-              </label>
-              <textarea
-                required
-                minLength={3}
-                rows={3}
-                value={remarks}
-                onChange={(e) => setRemarks(e.target.value)}
-                placeholder="Enter justification remarks..."
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-              />
+              <div className="flex flex-wrap items-center gap-2.5">
+                <Link
+                  to="/department/assignments"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-royal-blue text-white text-xs sm:text-sm font-semibold hover:bg-deep-navy transition"
+                >
+                  <UserPlus className="w-4 h-4" />
+                  Assign Complaints ({dashboard.unassigned_complaints})
+                </Link>
+                <Link
+                  to="/department/staff"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 text-deep-navy text-xs sm:text-sm font-semibold hover:bg-slate-50 transition"
+                >
+                  <Users className="w-4 h-4 text-civic-teal" />
+                  Team ({dashboard.eligible_staff_count})
+                </Link>
+              </div>
             </div>
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setActionModal(null)}
-                className="px-4 py-2 rounded-xl border border-slate-200 text-sm"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={submitting}
-                className="px-4 py-2 rounded-xl bg-slate-900 text-white text-sm font-semibold"
-              >
-                {submitting ? 'Saving...' : 'Confirm'}
-              </button>
+          )}
+
+          {/* Statistics Cards */}
+          {dashboard && (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+              <div className="bg-white rounded-2xl border border-light-outline-variant/60 p-4 shadow-sm">
+                <p className="text-xs font-semibold text-slate-500">Total Complaints</p>
+                <p className="mt-1 font-headline text-2xl font-extrabold text-deep-navy">
+                  {dashboard.total_complaints}
+                </p>
+              </div>
+              <div className="bg-white rounded-2xl border border-light-outline-variant/60 p-4 shadow-sm">
+                <p className="text-xs font-semibold text-slate-500">Pending Assignment</p>
+                <p className="mt-1 font-headline text-2xl font-extrabold text-royal-blue">
+                  {dashboard.unassigned_complaints}
+                </p>
+              </div>
+              <div className="bg-white rounded-2xl border border-light-outline-variant/60 p-4 shadow-sm">
+                <p className="text-xs font-semibold text-slate-500">Assigned</p>
+                <p className="mt-1 font-headline text-2xl font-extrabold text-indigo-600">
+                  {dashboard.assigned_complaints}
+                </p>
+              </div>
+              <div className="bg-white rounded-2xl border border-light-outline-variant/60 p-4 shadow-sm">
+                <p className="text-xs font-semibold text-slate-500">In Progress</p>
+                <p className="mt-1 font-headline text-2xl font-extrabold text-amber-600">
+                  {dashboard.in_progress_complaints}
+                </p>
+              </div>
+              <div className="bg-white rounded-2xl border border-light-outline-variant/60 p-4 shadow-sm col-span-2 sm:col-span-1">
+                <p className="text-xs font-semibold text-slate-500">Resolved</p>
+                <p className="mt-1 font-headline text-2xl font-extrabold text-civic-teal">
+                  {dashboard.resolved_complaints}
+                </p>
+              </div>
             </div>
-          </form>
-        </div>
+          )}
+
+          {/* Status Overview + Recent Activity */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <section className="lg:col-span-5 bg-white rounded-2xl border border-light-outline-variant/60 p-5 shadow-sm space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="font-headline text-base font-bold text-deep-navy flex items-center gap-2">
+                  <ClipboardList className="w-4 h-4 text-civic-teal" />
+                  Complaint Status Overview
+                </h3>
+                <Link
+                  to="/department/complaints"
+                  className="text-xs font-semibold text-royal-blue hover:text-civic-teal inline-flex items-center gap-1"
+                >
+                  View All <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
+              <div className="space-y-3.5">
+                {statusBreakdown.map((item) => (
+                  <div key={item.label} className="space-y-1.5">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-semibold text-slate-700">{item.label}</span>
+                      <span className="font-mono text-slate-500">
+                        {item.count} ({item.pct}%)
+                      </span>
+                    </div>
+                    <div className="h-2.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                      <div
+                        className={`h-full rounded-full ${item.color} transition-all duration-300`}
+                        style={{ width: `${item.pct}%` }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            <section className="lg:col-span-7 bg-white rounded-2xl border border-light-outline-variant/60 p-5 shadow-sm space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="font-headline text-base font-bold text-deep-navy flex items-center gap-2">
+                  <Activity className="w-4 h-4 text-royal-blue" />
+                  Recent Activity
+                </h3>
+                <Link
+                  to="/municipal/history"
+                  className="text-xs font-semibold text-royal-blue hover:text-civic-teal inline-flex items-center gap-1"
+                >
+                  Full History <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
+              {recentActivities.length === 0 ? (
+                <p className="text-sm text-slate-500 py-8 text-center">
+                  No assignment or resolution activity recorded yet.
+                </p>
+              ) : (
+                <div className="divide-y divide-slate-100">
+                  {recentActivities.map((act) => (
+                    <div
+                      key={act.id}
+                      className="py-2.5 flex flex-wrap items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-deep-navy truncate">
+                          {act.title}
+                        </p>
+                        <p className="text-xs text-slate-500 flex items-center gap-1.5">
+                          <span>{act.detail}</span>
+                          <span>&bull;</span>
+                          <span className="font-mono">
+                            {new Date(act.timestamp).toLocaleString()}
+                          </span>
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <StatusBadge status={act.status} />
+                        <Link
+                          to={`/complaints/${act.complaintId}/track`}
+                          className="text-xs font-semibold text-royal-blue hover:underline"
+                        >
+                          View
+                        </Link>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          </div>
+
+          {/* Recent Complaints */}
+          <section className="bg-white rounded-2xl border border-light-outline-variant/60 shadow-sm overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-headline text-base font-bold text-deep-navy">
+                Recent Department Complaints
+              </h3>
+              <Link
+                to="/department/complaints"
+                className="text-xs font-semibold text-royal-blue hover:text-civic-teal inline-flex items-center gap-1"
+              >
+                Explore All Complaints <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm text-left">
+                <thead className="bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-200">
+                  <tr>
+                    <th className="px-4 py-3">Complaint ID</th>
+                    <th className="px-4 py-3">Title &amp; Category</th>
+                    <th className="px-4 py-3">Location</th>
+                    <th className="px-4 py-3">Priority</th>
+                    <th className="px-4 py-3">Status</th>
+                    <th className="px-4 py-3">Submitted</th>
+                    <th className="px-4 py-3 text-right">Details</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {recentComplaints.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="px-4 py-10 text-center text-slate-500">
+                        No complaints found in your department.
+                      </td>
+                    </tr>
+                  ) : (
+                    recentComplaints.map((c) => (
+                      <tr key={c.id} className="hover:bg-slate-50/70">
+                        <td className="px-4 py-3 font-mono text-xs font-semibold text-royal-blue whitespace-nowrap">
+                          {c.complaint_number}
+                        </td>
+                        <td className="px-4 py-3">
+                          <p className="font-semibold text-deep-navy line-clamp-1">
+                            {c.title}
+                          </p>
+                          <p className="text-xs text-slate-500">
+                            {c.category_name || 'Uncategorized'}
+                          </p>
+                        </td>
+                        <td className="px-4 py-3 text-xs text-slate-600 max-w-[200px] truncate">
+                          <span className="inline-flex items-center gap-1">
+                            <MapPin className="w-3.5 h-3.5 text-civic-teal shrink-0" />
+                            <span className="truncate">{c.address || '—'}</span>
+                          </span>
+                        </td>
+                        <td className="px-4 py-3">
+                          <PriorityBadge priority={c.priority} />
+                        </td>
+                        <td className="px-4 py-3">
+                          <StatusBadge status={c.status} />
+                        </td>
+                        <td className="px-4 py-3 text-xs text-slate-500 whitespace-nowrap">
+                          {c.created_at
+                            ? new Date(c.created_at).toLocaleDateString()
+                            : '—'}
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <Link
+                            to={`/complaints/${c.id}/track`}
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-royal-blue hover:underline"
+                          >
+                            <Eye className="w-3.5 h-3.5" /> View
+                          </Link>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          {/* Recent Assignments */}
+          <section className="bg-white rounded-2xl border border-light-outline-variant/60 shadow-sm overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-headline text-base font-bold text-deep-navy flex items-center gap-2">
+                <UserCheck className="w-4 h-4 text-civic-teal" />
+                Recent Assignments
+              </h3>
+              <Link
+                to="/department/assignments"
+                className="text-xs font-semibold text-royal-blue hover:text-civic-teal inline-flex items-center gap-1"
+              >
+                Manage Assignments <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm text-left">
+                <thead className="bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-200">
+                  <tr>
+                    <th className="px-4 py-3">Complaint ID</th>
+                    <th className="px-4 py-3">Title</th>
+                    <th className="px-4 py-3">Assigned Staff</th>
+                    <th className="px-4 py-3">Assignment Date</th>
+                    <th className="px-4 py-3">Current Status</th>
+                    <th className="px-4 py-3 text-right">Details</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {recentAssignments.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="px-4 py-10 text-center text-slate-500">
+                        No assignments created yet.
+                      </td>
+                    </tr>
+                  ) : (
+                    recentAssignments.map((a) => (
+                      <tr key={a.id} className="hover:bg-slate-50/70">
+                        <td className="px-4 py-3 font-mono text-xs font-semibold text-royal-blue whitespace-nowrap">
+                          {a.complaint_number}
+                        </td>
+                        <td className="px-4 py-3 font-medium text-deep-navy max-w-[240px] truncate">
+                          {a.complaint_title}
+                        </td>
+                        <td className="px-4 py-3 text-slate-700">{a.staff_name}</td>
+                        <td className="px-4 py-3 text-xs text-slate-500 whitespace-nowrap">
+                          <span className="inline-flex items-center gap-1">
+                            <Clock className="w-3.5 h-3.5 text-slate-400" />
+                            {a.assigned_at
+                              ? new Date(a.assigned_at).toLocaleString()
+                              : '—'}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="flex items-center gap-1.5">
+                            <StatusBadge status={a.complaint_status} />
+                            <StatusBadge status={a.assignment_status} />
+                          </div>
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <Link
+                            to={`/complaints/${a.complaint_id}/track`}
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-royal-blue hover:underline"
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5" /> Track
+                          </Link>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </>
       )}
     </div>
   );
